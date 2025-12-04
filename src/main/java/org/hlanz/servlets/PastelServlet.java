@@ -1,12 +1,12 @@
 package org.hlanz.servlets;
 
 
-
 import org.hlanz.entity.Pastel;
 import org.hlanz.mensaje.JsonUtil;
 import org.hlanz.repository.PastelRepository;
 
 import javax.servlet.ServletException;
+import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
@@ -14,6 +14,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.util.List;
 
+@WebServlet("/pastelservlet/*")
 public class PastelServlet extends HttpServlet {
     private PastelRepository repository = PastelRepository.getInstance();
 
@@ -26,18 +27,25 @@ public class PastelServlet extends HttpServlet {
         resp.setCharacterEncoding("UTF-8");
 
         String pathInfo = req.getPathInfo();
+        System.out.println("GET request recibido. PathInfo: " + pathInfo);
 
         try {
             if (pathInfo == null || pathInfo.equals("/")) {
                 // GET /api/pasteles - Obtener todos
+                System.out.println("Obteniendo todos los pasteles...");
                 List<Pastel> pasteles = repository.obtenerTodos();
+                System.out.println("Pasteles obtenidos: " + pasteles.size());
+
                 String json = JsonUtil.pastelesListToJson(pasteles);
+                System.out.println("JSON generado: " + json);
+
                 resp.setStatus(HttpServletResponse.SC_OK);
                 resp.getWriter().write(json);
 
             } else {
                 // GET /api/pasteles/{id} - Obtener uno por ID
                 Long id = Long.parseLong(pathInfo.substring(1));
+                System.out.println("Obteniendo pastel con ID: " + id);
                 Pastel pastel = repository.obtenerPorId(id);
 
                 if (pastel != null) {
@@ -50,8 +58,14 @@ public class PastelServlet extends HttpServlet {
                 }
             }
         } catch (NumberFormatException e) {
+            System.err.println("Error: ID inválido - " + e.getMessage());
             resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             resp.getWriter().write("{\"error\":\"ID inválido\"}");
+        } catch (Exception e) {
+            System.err.println("Error inesperado en doGet: " + e.getMessage());
+            e.printStackTrace();
+            resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+            resp.getWriter().write("{\"error\":\"Error interno del servidor: " + e.getMessage() + "\"}");
         }
     }
 
@@ -66,20 +80,25 @@ public class PastelServlet extends HttpServlet {
         try {
             // Leer el cuerpo de la petición
             String json = leerBody(req);
+            System.out.println("POST request recibido. JSON: " + json);
 
             // Convertir JSON a objeto
             Pastel nuevoPastel = JsonUtil.jsonToPastel(json);
+            System.out.println("Pastel parseado: " + nuevoPastel.getNombre());
 
             // Guardar en el repositorio
             Pastel pastelCreado = repository.crear(nuevoPastel);
+            System.out.println("Pastel creado con ID: " + pastelCreado.getId());
 
             // Responder con el pastel creado
             resp.setStatus(HttpServletResponse.SC_CREATED);
             resp.getWriter().write(JsonUtil.pastelToJson(pastelCreado));
 
         } catch (Exception e) {
+            System.err.println("ERROR en doPost: " + e.getMessage());
+            e.printStackTrace();
             resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            resp.getWriter().write("{\"error\":\"Datos inválidos\"}");
+            resp.getWriter().write("{\"error\":\"Datos inválidos: " + e.getMessage() + "\"}");
         }
     }
 
